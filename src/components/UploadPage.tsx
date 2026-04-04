@@ -139,6 +139,10 @@ const UploadPage = () => {
     setUploadingIndex(index);
 
     try {
+      if (file.size > 52428800) {
+        throw new Error('File exceeds the 50MB maximum size limit.');
+      }
+
       const fileExt = file.name.split('.').pop();
       const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
       const filePath = `${selectedCategory}/${fileName}`;
@@ -205,6 +209,10 @@ const UploadPage = () => {
 
     try {
       setIsLoading(true);
+
+      if (file.size > 52428800) {
+        throw new Error('File exceeds the 50MB maximum size limit.');
+      }
 
       const fileExt = file.name.split('.').pop();
       const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
@@ -589,7 +597,7 @@ const UploadPage = () => {
                   or drag and drop your images here
                 </p>
                 <p className="text-sm text-gray-500 mt-2">
-                  Supports: JPG, PNG, WebP (Max 10MB per file)
+                  Supports: JPG, PNG, WebP (Max 50MB per file)
                 </p>
               </label>
             </div>
