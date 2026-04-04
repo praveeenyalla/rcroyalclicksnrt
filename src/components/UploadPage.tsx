@@ -1,0 +1,623 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Upload, LogOut, Trash2, Eye, Lock, X, Loader, Camera, Star } from 'lucide-react';
+import { supabase, PortfolioImage } from '../lib/supabase';
+import { saveImage, getImages, deleteImage as localDeleteImage, updateImage, LocalImage } from '../lib/localdb';
+
+const UploadPage = () => {
+  const navigate = useNavigate();
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [activeTab, setActiveTab] = useState<'upload' | 'manage' | 'portfolio'>('portfolio');
+
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('wedding');
+  const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
+  const [portfolioImages, setPortfolioImages] = useState<PortfolioImage[]>([]);
+  const [imageTitle, setImageTitle] = useState('');
+  const [imageDescription, setImageDescription] = useState('');
+
+  const categories = [
+    { id: 'all_work', name: 'All Work (Featured)', icon: '⭐' },
+    { id: 'wedding', name: 'Weddings', icon: '💒' },
+    { id: 'portrait', name: 'Portraits', icon: '👤' },
+    { id: 'maternity', name: 'Maternity', icon: '🤰' },
+    { id: 'fashion', name: 'Fashion', icon: '👗' },
+    { id: 'event', name: 'Events', icon: '🎉' },
+    { id: 'album', name: 'Album', icon: '📖' },
+  ];
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadPortfolioImages();
+    }
+  }, [isAuthenticated]);
+
+  const checkAuth = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+
+    if (session?.user) {
+      const { data: adminUser } = await supabase
+        .from('admin_users')
+        .select('*')
+        .eq('id', session.user.id)
+        .maybeSingle();
+
+      setIsAuthenticated(!!adminUser);
+    }
+
+    setIsLoading(false);
+  };
+
+  const loadPortfolioImages = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('portfolio_images')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      const localImgs = await getImages();
+      
+      let allImgs = [...(localImgs as any[])];
+      if (!error && data) {
+         allImgs = [...allImgs, ...data];
+      }
+      setPortfolioImages(allImgs);
+    } catch (error) {
+      console.error('Error loading images:', error);
+      const localImgs = await getImages();
+      setPortfolioImages(localImgs as any[]);
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    setIsLoading(true);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) throw error;
+
+      if (data.user) {
+        const { data: adminUser } = await supabase
+          .from('admin_users')
+          .select('*')
+          .eq('id', data.user.id)
+          .maybeSingle();
+
+        if (!adminUser) {
+          await supabase.auth.signOut();
+          setLoginError('You do not have admin access.');
+          setIsLoading(false);
+          return;
+        }
+
+        setIsAuthenticated(true);
+        setIsLoading(false);
+        return;
+      }
+    } catch (error: any) {
+      setLoginError(error.message || 'Login failed');
+      setIsLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setIsAuthenticated(false);
+    setEmail('');
+    setPassword('');
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const files = Array.from(e.target.files);
+      setSelectedFiles(prev => [...prev, ...files]);
+    }
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setSelectedFiles(prev => prev.filter((_: any, i: number) => i !== index));
+  };
+
+  const uploadImage = async (index: number) => {
+    const file = selectedFiles[index];
+    if (!file) return;
+
+    setUploadingIndex(index);
+
+    try {
+      const reader = new FileReader();
+      
+      reader.onloadend = async () => {
+        try {
+          const base64Data = reader.result as string;
+          const title = imageTitle || file.name.replace(/\.[^/.]+$/, '');
+          const description = imageDescription || `Professional ${selectedCategory} photography by Rc Royal Clicks`;
+          
+          const isFeatured = selectedCategory === 'all_work';
+
+          const newImage: LocalImage = {
+            id: `local-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            title,
+            description,
+            category: isFeatured ? 'wedding' : selectedCategory, // Map purely featured uploads to 'wedding' silently or let Portfolio handle 'all_work' gracefully
+            image_url: base64Data,
+            ai_confidence: 100,
+            likes_count: 0,
+            is_featured: isFeatured,
+            sort_order: 0,
+            featured_section: isFeatured ? 'all_work' : null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          };
+          
+          if (selectedCategory === 'all_work') {
+            newImage.category = 'all'; // Portfolio recognizes 'all' as top-level
+          }
+
+          await saveImage(newImage);
+
+          setSelectedFiles(prev => prev.filter((_: any, i: number) => i !== index));
+          setImageTitle('');
+          setImageDescription('');
+          await loadPortfolioImages();
+        } catch (err: any) {
+          console.error('Local DB save error', err);
+          alert(`Upload failed: ${err.message}`);
+        } finally {
+          setUploadingIndex(null);
+        }
+      };
+      
+      reader.onerror = () => {
+        setUploadingIndex(null);
+        alert("Failed to read file");
+      };
+
+      reader.readAsDataURL(file);
+
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      alert(`Upload failed: ${error.message}`);
+      setUploadingIndex(null);
+    }
+  };
+
+  const deleteImage = async (imageId: string) => {
+    if (!confirm('Are you sure you want to delete this image?')) return;
+
+    try {
+      if (imageId.startsWith('local-')) {
+        await localDeleteImage(imageId);
+      } else {
+        const { error } = await supabase
+          .from('portfolio_images')
+          .delete()
+          .eq('id', imageId);
+
+        if (error) throw error;
+      }
+      await loadPortfolioImages();
+    } catch (error: any) {
+      console.error('Delete error:', error);
+      alert(`Delete failed: ${error.message}`);
+    }
+  };
+
+  const toggleFeatureImage = async (imageId: string, currentFeatured: string | null) => {
+    try {
+      const newFeaturedSection = currentFeatured === 'all_work' ? null : 'all_work';
+
+      if (imageId.startsWith('local-')) {
+        await updateImage(imageId, { featured_section: newFeaturedSection });
+      } else {
+        const { error } = await supabase
+          .from('portfolio_images')
+          .update({ featured_section: newFeaturedSection })
+          .eq('id', imageId);
+
+        if (error) throw error;
+      }
+      await loadPortfolioImages();
+    } catch (error: any) {
+      console.error('Update error:', error);
+      alert(`Update failed: ${error.message}`);
+    }
+  };
+
+  const featuredImages = portfolioImages.filter(img => img.featured_section === 'all_work');
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-900">
+        <Loader className="w-12 h-12 animate-spin text-amber-400" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-black p-4">
+        <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+          <div className="text-center mb-8">
+            <div className="bg-amber-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Lock className="w-8 h-8 text-amber-600" />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Login</h1>
+            <p className="text-gray-600">Access portfolio upload system</p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Email Address
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                placeholder="admin@rcroyalclicks.com"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Password
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                placeholder="Enter your password"
+                required
+              />
+            </div>
+
+            {loginError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-3 rounded-lg transition-colors"
+            >
+              Login
+            </button>
+          </form>
+
+          <div className="mt-6 text-center">
+            <button
+              onClick={() => navigate('/')}
+              className="text-amber-600 hover:text-amber-700 text-sm"
+            >
+              Back to Website
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="bg-white shadow-sm border-b sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <img
+                src="/rc royal clicks.jpg"
+                alt="Rc Royal Clicks"
+                className="h-12 w-12 rounded-full object-cover border-2 border-amber-400"
+              />
+              <div>
+                <h1 className="text-xl font-bold text-gray-900">Portfolio Admin</h1>
+                <p className="text-sm text-amber-600">Manage your portfolio</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <button
+                onClick={() => navigate('/')}
+                className="flex items-center space-x-2 text-gray-600 hover:text-amber-600 transition-colors"
+              >
+                <Eye className="w-5 h-5" />
+                <span>View Website</span>
+              </button>
+              <button
+                onClick={handleLogout}
+                className="flex items-center space-x-2 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition-colors"
+              >
+                <LogOut className="w-5 h-5" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex space-x-4 mb-8 border-b">
+          <button
+            onClick={() => setActiveTab('portfolio')}
+            className={`pb-4 px-6 font-semibold transition-colors ${
+              activeTab === 'portfolio'
+                ? 'text-amber-600 border-b-2 border-amber-600'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            My Portfolio
+          </button>
+          <button
+            onClick={() => setActiveTab('upload')}
+            className={`pb-4 px-6 font-semibold transition-colors ${
+              activeTab === 'upload'
+                ? 'text-amber-600 border-b-2 border-amber-600'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <div className="flex items-center space-x-2">
+              <Upload className="w-5 h-5" />
+              <span>Upload</span>
+            </div>
+          </button>
+        </div>
+
+        {activeTab === 'portfolio' && (
+          <div className="space-y-8">
+            {/* All Work Featured Section */}
+            <div className="bg-white rounded-xl shadow-lg p-6">
+              <h3 className="text-2xl font-bold text-gray-900 mb-4 flex items-center space-x-2">
+                <Star className="w-6 h-6 text-amber-500" />
+                <span>All Work (Featured)</span>
+              </h3>
+
+              {featuredImages.length === 0 ? (
+                <div className="text-center py-12 border-2 border-dashed border-gray-300 rounded-lg">
+                  <Camera className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-gray-500">
+                    Drag images from sections below to feature them here
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {featuredImages.map((image) => (
+                    <div key={image.id} className="group relative rounded-lg overflow-hidden shadow-md">
+                      <img
+                        src={image.image_url}
+                        alt={image.title}
+                        className="w-full h-48 object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/60 transition-colors flex items-center justify-center gap-2">
+                        <button
+                          onClick={() => toggleFeatureImage(image.id, image.featured_section)}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity bg-amber-500 hover:bg-amber-600 text-white p-2 rounded-lg"
+                          title="Remove from featured"
+                        >
+                          <Star className="w-5 h-5 fill-current" />
+                        </button>
+                        <button
+                          onClick={() => deleteImage(image.id)}
+                          title="Delete image"
+                          className="opacity-0 group-hover:opacity-100 transition-opacity bg-red-500 hover:bg-red-600 text-white p-2 rounded-lg"
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </button>
+                      </div>
+                      <div className="p-3 bg-gray-50">
+                        <p className="text-sm font-medium text-gray-900 truncate">{image.title}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Category Sections */}
+            {categories.map((category) => {
+              const categoryImages = portfolioImages.filter((img: any) => 
+                 category.id === 'all_work' ? img.featured_section === 'all_work' : img.category === category.id
+              );
+              // For all_work we already show featured above, so no need to duplicate unless we want it separate. 
+              // Since the "Featured" section up top has the same images, we can skip rendering all_work here:
+              if (category.id === 'all_work' || categoryImages.length === 0) return null;
+
+              return (
+                <div key={category.id} className="bg-white rounded-xl shadow-lg p-6">
+                  <h3 className="text-xl font-bold text-gray-900 mb-4">
+                    {category.icon} {category.name} ({categoryImages.length})
+                  </h3>
+
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {categoryImages.map((image) => (
+                      <div
+                        key={image.id}
+                        draggable
+                        className="group relative rounded-lg overflow-hidden shadow-md hover:shadow-lg transition-shadow cursor-grab active:cursor-grabbing"
+                      >
+                        <img
+                          src={image.image_url}
+                          alt={image.title}
+                          className="w-full h-48 object-cover"
+                        />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/60 transition-colors flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => toggleFeatureImage(image.id, image.featured_section)}
+                            className={`opacity-0 group-hover:opacity-100 transition-opacity p-2 rounded-lg ${
+                              image.featured_section === 'all_work'
+                                ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                                : 'bg-gray-700 hover:bg-gray-800 text-white'
+                            }`}
+                            title={image.featured_section === 'all_work' ? 'Remove from featured' : 'Add to featured'}
+                          >
+                            <Star className={`w-5 h-5 ${image.featured_section === 'all_work' ? 'fill-current' : ''}`} />
+                          </button>
+                          <button
+                            onClick={() => deleteImage(image.id)}
+                            title="Delete image"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity bg-red-500 hover:bg-red-600 text-white p-2 rounded-lg"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                        </div>
+                        <div className="p-3 bg-gray-50">
+                          <p className="text-sm font-medium text-gray-900 truncate">{image.title}</p>
+                          <p className="text-xs text-gray-500 truncate">{image.description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {activeTab === 'upload' && (
+          <div className="bg-white rounded-xl shadow-lg p-8 space-y-8">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Upload New Images</h2>
+              <p className="text-gray-600">Select a category, upload images, and add titles/descriptions</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-4">
+                Select Category
+              </label>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`p-4 rounded-lg border-2 transition-all ${
+                      selectedCategory === cat.id
+                        ? 'border-amber-500 bg-amber-50'
+                        : 'border-gray-200 bg-white hover:border-amber-300'
+                    }`}
+                  >
+                    <div className="text-3xl mb-2">{cat.icon}</div>
+                    <p className="font-semibold text-gray-900">{cat.name}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-2 border-dashed border-gray-300 rounded-xl p-12 text-center hover:border-amber-400 transition-colors">
+              <input
+                type="file"
+                multiple
+                accept="image/*"
+                onChange={handleFileSelect}
+                className="hidden"
+                id="file-upload"
+              />
+              <label htmlFor="file-upload" className="cursor-pointer">
+                <Camera className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                  Click to select images
+                </h3>
+                <p className="text-gray-600">
+                  or drag and drop your images here
+                </p>
+                <p className="text-sm text-gray-500 mt-2">
+                  Supports: JPG, PNG, WebP (Max 10MB per file)
+                </p>
+              </label>
+            </div>
+
+            {selectedFiles.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Images to Upload ({selectedFiles.length})
+                </h3>
+
+                {selectedFiles.map((file: any, index: number) => (
+                  <div key={`${file.name}-${index}`} className="border border-gray-200 rounded-lg p-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-900 truncate">{file.name}</p>
+                        <p className="text-sm text-gray-500">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                      </div>
+                      {uploadingIndex !== index && (
+                        <button
+                          onClick={() => handleRemoveFile(index)}
+                          title="Remove file"
+                          className="ml-4 text-red-500 hover:text-red-700"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Title
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g., Beautiful Bride Portrait"
+                          value={imageTitle}
+                          onChange={(e) => setImageTitle(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Description
+                        </label>
+                        <textarea
+                          placeholder="e.g., Professional photography capturing special moments"
+                          value={imageDescription}
+                          onChange={(e) => setImageDescription(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent h-20 resize-none"
+                        />
+                      </div>
+
+                      <button
+                        onClick={() => uploadImage(index)}
+                        disabled={uploadingIndex === index}
+                        className="w-full bg-amber-500 hover:bg-amber-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition-colors flex items-center justify-center space-x-2"
+                      >
+                        {uploadingIndex === index ? (
+                          <>
+                            <Loader className="w-5 h-5 animate-spin" />
+                            <span>Uploading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-5 h-5" />
+                            <span>Upload This Image</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default UploadPage;
