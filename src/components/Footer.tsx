@@ -1,5 +1,5 @@
-import React from 'react';
-import { Camera, Phone, Mail, MapPin, Instagram, Facebook, Twitter, Heart } from 'lucide-react';
+
+import { Phone, Mail, MapPin, Instagram, Facebook, Twitter, Heart } from 'lucide-react';
 
 const Footer = () => {
   return (
@@ -30,6 +30,8 @@ const Footer = () => {
                 href="https://www.instagram.com/rc_royal_clicks_nrt?igsh=YzFlZTBwd3Yycjl0" 
                 target="_blank" 
                 rel="noopener noreferrer"
+                title="Instagram"
+                aria-label="Visit our Instagram page"
                 className="bg-gray-800 p-3 rounded-lg hover:bg-amber-600 transition-colors"
               >
                 <Instagram className="w-5 h-5" />
@@ -38,6 +40,8 @@ const Footer = () => {
                 href="https://www.facebook.com/share/1Enz6pSMSX/?mibextid=wwXIfr" 
                 target="_blank" 
                 rel="noopener noreferrer"
+                title="Facebook"
+                aria-label="Visit our Facebook page"
                 className="bg-gray-800 p-3 rounded-lg hover:bg-amber-600 transition-colors"
               >
                 <Facebook className="w-5 h-5" />

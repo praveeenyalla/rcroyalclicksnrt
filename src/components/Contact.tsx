@@ -130,6 +130,8 @@ I would like to discuss my photography requirements. Please let me know your ava
                   href="https://www.instagram.com/rc_royal_clicks_nrt?igsh=YzFlZTBwd3Yycjl0" 
                   target="_blank" 
                   rel="noopener noreferrer"
+                  title="Instagram"
+                  aria-label="Visit our Instagram page"
                   className="bg-amber-100 p-3 rounded-lg hover:bg-amber-200 transition-colors"
                 >
                   <Instagram className="w-6 h-6 text-amber-600" />
@@ -138,6 +140,8 @@ I would like to discuss my photography requirements. Please let me know your ava
                   href="https://www.facebook.com/share/1Enz6pSMSX/?mibextid=wwXIfr" 
                   target="_blank" 
                   rel="noopener noreferrer"
+                  title="Facebook"
+                  aria-label="Visit our Facebook page"
                   className="bg-amber-100 p-3 rounded-lg hover:bg-amber-200 transition-colors"
                 >
                   <Facebook className="w-6 h-6 text-amber-600" />
