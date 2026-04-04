@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Upload, LogOut, Trash2, Eye, Lock, X, Loader, Camera, Star } from 'lucide-react';
 import { supabase, PortfolioImage } from '../lib/supabase';
-import { saveImage, getImages, deleteImage as localDeleteImage, updateImage, LocalImage } from '../lib/localdb';
+import { getImages, deleteImage as localDeleteImage, updateImage } from '../lib/localdb';
 
 const UploadPage = () => {
   const navigate = useNavigate();
@@ -132,6 +132,55 @@ const UploadPage = () => {
     setSelectedFiles(prev => prev.filter((_: any, i: number) => i !== index));
   };
 
+  // Compress image using canvas to stay within Supabase 10MB limit
+  const compressImage = (file: File): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (event) => {
+        const img = new Image();
+        img.src = event.target?.result as string;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_DIM = 2000;
+          let { width, height } = img;
+
+          // Resize if either dimension exceeds max
+          if (width > MAX_DIM || height > MAX_DIM) {
+            if (width > height) {
+              height = Math.round((height * MAX_DIM) / width);
+              width = MAX_DIM;
+            } else {
+              width = Math.round((width * MAX_DIM) / height);
+              height = MAX_DIM;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Try progressively lower quality until under 9MB
+          const tryCompress = (quality: number) => {
+            canvas.toBlob((blob) => {
+              if (!blob) { reject(new Error('Compression failed')); return; }
+              if (blob.size > 9437184 && quality > 0.3) {
+                tryCompress(quality - 0.1);
+              } else {
+                resolve(blob);
+              }
+            }, 'image/jpeg', quality);
+          };
+
+          tryCompress(0.85);
+        };
+        img.onerror = reject;
+      };
+      reader.onerror = reject;
+    });
+  };
+
   const uploadImage = async (index: number) => {
     const file = selectedFiles[index];
     if (!file) return;
@@ -139,17 +188,19 @@ const UploadPage = () => {
     setUploadingIndex(index);
 
     try {
-      if (file.size > 52428800) {
-        throw new Error('File exceeds the 50MB maximum size limit.');
+      // Auto-compress image before uploading
+      let uploadBlob: Blob = file;
+      if (file.size > 1048576) { // Compress if > 1MB
+        uploadBlob = await compressImage(file);
       }
 
-      const fileExt = file.name.split('.').pop();
+      const fileExt = 'jpg'; // compressed output is always JPEG
       const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
       const filePath = `${selectedCategory}/${fileName}`;
 
-      const { data: uploadData, error: uploadError } = await supabase.storage
+      const { error: uploadError } = await supabase.storage
         .from('images')
-        .upload(filePath, file);
+        .upload(filePath, uploadBlob, { contentType: 'image/jpeg' });
 
       if (uploadError) {
         throw uploadError;
@@ -210,17 +261,19 @@ const UploadPage = () => {
     try {
       setIsLoading(true);
 
-      if (file.size > 52428800) {
-        throw new Error('File exceeds the 50MB maximum size limit.');
+      // Auto-compress replacement image before uploading
+      let uploadBlob: Blob = file;
+      if (file.size > 1048576) {
+        uploadBlob = await compressImage(file);
       }
 
-      const fileExt = file.name.split('.').pop();
+      const fileExt = 'jpg';
       const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
       const filePath = `replacements/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from('images')
-        .upload(filePath, file);
+        .upload(filePath, uploadBlob, { contentType: 'image/jpeg' });
 
       if (uploadError) throw uploadError;
 
@@ -597,7 +650,7 @@ const UploadPage = () => {
                   or drag and drop your images here
                 </p>
                 <p className="text-sm text-gray-500 mt-2">
-                  Supports: JPG, PNG, WebP (Max 50MB per file)
+                  Supports: JPG, PNG, WebP — Auto-compressed before upload
                 </p>
               </label>
             </div>
