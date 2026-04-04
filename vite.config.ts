@@ -10,11 +10,13 @@ export default defineConfig({
     assetsDir: 'assets',
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom'],
-          router: ['react-router-dom'],
-          icons: ['lucide-react'],
-          email: ['@emailjs/browser']
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react-router-dom')) return 'router';
+            if (id.includes('react') || id.includes('react-dom')) return 'vendor';
+            if (id.includes('lucide-react')) return 'icons';
+            if (id.includes('@emailjs/browser')) return 'email';
+          }
         }
       }
     },
