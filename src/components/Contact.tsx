@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Phone, Mail, MapPin, Clock, Send, Instagram, Facebook, Twitter, MessageCircle } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, Send, Instagram, Facebook, Twitter, MessageCircle, Star } from 'lucide-react';
 
 const Contact = () => {
   const [formData, setFormData] = useState({
@@ -285,6 +285,29 @@ I would like to discuss my photography requirements. Please let me know your ava
               Email Me
             </a>
           </div>
+        </div>
+
+        {/* Review Section */}
+        <div className="mt-8 bg-white border-2 border-amber-500 rounded-2xl p-8 md:p-12 text-center shadow-lg">
+          <div className="flex justify-center mb-4 space-x-1">
+            <Star className="w-8 h-8 text-amber-500 fill-current" />
+            <Star className="w-8 h-8 text-amber-500 fill-current" />
+            <Star className="w-8 h-8 text-amber-500 fill-current" />
+            <Star className="w-8 h-8 text-amber-500 fill-current" />
+            <Star className="w-8 h-8 text-amber-500 fill-current" />
+          </div>
+          <h3 className="text-3xl font-bold mb-4 text-gray-900">Enjoyed Your Experience?</h3>
+          <p className="text-xl mb-8 text-gray-600">
+            GIVE your valuable feedback here... it will help a lot for me!
+          </p>
+          <a
+            href="https://g.page/r/CQSrX6iWVhJPEBM/review"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block bg-amber-500 hover:bg-amber-600 text-white font-bold py-4 px-8 rounded-lg transition-transform transform hover:scale-105 shadow-md"
+          >
+            Leave a Google Review
+          </a>
         </div>
       </div>
     </section>

@@ -61,6 +61,7 @@ const Footer = () => {
               <li><a href="#services" className="text-gray-300 hover:text-amber-400 transition-colors">Services</a></li>
               <li><a href="#about" className="text-gray-300 hover:text-amber-400 transition-colors">About</a></li>
               <li><a href="#contact" className="text-gray-300 hover:text-amber-400 transition-colors">Contact</a></li>
+              <li><a href="https://g.page/r/CQSrX6iWVhJPEBM/review" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300 transition-colors font-medium">Leave a Review ⭐</a></li>
             </ul>
           </div>
 
