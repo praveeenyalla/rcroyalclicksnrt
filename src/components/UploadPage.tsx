@@ -11,7 +11,7 @@ const UploadPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'upload' | 'manage' | 'portfolio'>('portfolio');
+  const [activeTab, setActiveTab] = useState<'upload' | 'all_images' | 'portfolio'>('portfolio');
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('wedding');
@@ -139,60 +139,100 @@ const UploadPage = () => {
     setUploadingIndex(index);
 
     try {
-      const reader = new FileReader();
-      
-      reader.onloadend = async () => {
-        try {
-          const base64Data = reader.result as string;
-          const title = imageTitle || file.name.replace(/\.[^/.]+$/, '');
-          const description = imageDescription || `Professional ${selectedCategory} photography by Rc Royal Clicks`;
-          
-          const isFeatured = selectedCategory === 'all_work';
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
+      const filePath = `${selectedCategory}/${fileName}`;
 
-          const newImage: LocalImage = {
-            id: `local-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-            title,
-            description,
-            category: isFeatured ? 'wedding' : selectedCategory, // Map purely featured uploads to 'wedding' silently or let Portfolio handle 'all_work' gracefully
-            image_url: base64Data,
-            ai_confidence: 100,
-            likes_count: 0,
-            is_featured: isFeatured,
-            sort_order: 0,
-            featured_section: isFeatured ? 'all_work' : null,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          };
-          
-          if (selectedCategory === 'all_work') {
-            newImage.category = 'all'; // Portfolio recognizes 'all' as top-level
-          }
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from('images')
+        .upload(filePath, file);
 
-          await saveImage(newImage);
+      if (uploadError) {
+        throw uploadError;
+      }
 
-          setSelectedFiles(prev => prev.filter((_: any, i: number) => i !== index));
-          setImageTitle('');
-          setImageDescription('');
-          await loadPortfolioImages();
-        } catch (err: any) {
-          console.error('Local DB save error', err);
-          alert(`Upload failed: ${err.message}`);
-        } finally {
-          setUploadingIndex(null);
-        }
-      };
-      
-      reader.onerror = () => {
-        setUploadingIndex(null);
-        alert("Failed to read file");
+      const { data: { publicUrl } } = supabase.storage
+        .from('images')
+        .getPublicUrl(filePath);
+
+      const title = imageTitle || file.name.replace(/\.[^/.]+$/, '');
+      const description = imageDescription || `Professional ${selectedCategory} photography by Rc Royal Clicks`;
+      const isFeatured = selectedCategory === 'all_work';
+
+      let dbCategory = isFeatured ? 'wedding' : selectedCategory;
+      if (selectedCategory === 'all_work') {
+        dbCategory = 'wedding'; // Fallback to a valid category since 'all_work' violates the constraint
+      }
+
+      const newImage = {
+        title,
+        description,
+        category: dbCategory,
+        image_url: publicUrl,
+        ai_confidence: 100,
+        likes_count: 0,
+        is_featured: isFeatured,
+        sort_order: 0,
+        featured_section: isFeatured ? 'all_work' : null,
       };
 
-      reader.readAsDataURL(file);
+      const { error: dbError } = await supabase
+        .from('portfolio_images')
+        .insert([newImage]);
 
+      if (dbError) throw dbError;
+
+      setSelectedFiles(prev => prev.filter((_: any, i: number) => i !== index));
+      setImageTitle('');
+      setImageDescription('');
+      await loadPortfolioImages();
     } catch (error: any) {
       console.error('Upload error:', error);
       alert(`Upload failed: ${error.message}`);
+    } finally {
       setUploadingIndex(null);
+    }
+  };
+
+  const handleReplaceImage = async (e: React.ChangeEvent<HTMLInputElement>, image: any) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (image.id.toString().startsWith('local-')) {
+       alert('Local images cannot be replaced this way, please delete and re-upload.');
+       return;
+    }
+
+    try {
+      setIsLoading(true);
+
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
+      const filePath = `replacements/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('images')
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('images')
+        .getPublicUrl(filePath);
+
+      const { error: updateError } = await supabase
+        .from('portfolio_images')
+        .update({ image_url: publicUrl })
+        .eq('id', image.id);
+
+      if (updateError) throw updateError;
+
+      await loadPortfolioImages();
+    } catch (error: any) {
+      console.error('Replace error:', error);
+      alert(`Replacement failed: ${error.message}`);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -363,6 +403,19 @@ const UploadPage = () => {
             }`}
           >
             My Portfolio
+          </button>
+          <button
+            onClick={() => setActiveTab('all_images')}
+            className={`pb-4 px-6 font-semibold transition-colors ${
+              activeTab === 'all_images'
+                ? 'text-amber-600 border-b-2 border-amber-600'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <div className="flex items-center space-x-2">
+              <Star className="w-5 h-5" />
+              <span>All Images</span>
+            </div>
           </button>
           <button
             onClick={() => setActiveTab('upload')}
@@ -616,6 +669,66 @@ const UploadPage = () => {
           </div>
         )}
       </div>
+
+      {activeTab === 'all_images' && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="bg-white rounded-xl shadow-lg p-6 space-y-8">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">All Images</h2>
+              <p className="text-gray-600">View, delete, or replace any image across all categories</p>
+            </div>
+            {portfolioImages.length === 0 ? (
+              <div className="text-center py-12 border-2 border-dashed border-gray-300 rounded-lg">
+                <p className="text-gray-500">No images found.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {portfolioImages.map((image) => (
+                  <div key={`all-${image.id}`} className="group relative rounded-lg overflow-hidden shadow-md bg-gray-50 flex flex-col">
+                    <img
+                      src={image.image_url}
+                      alt={image.title}
+                      className="w-full h-48 object-cover"
+                    />
+                    <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity flex space-x-2">
+                      <button
+                        onClick={() => deleteImage(image.id)}
+                        className="bg-red-500 hover:bg-red-600 text-white p-2 rounded-lg shadow-lg"
+                        title="Delete image"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="p-3 flex-1 flex flex-col justify-between space-y-3">
+                      <div>
+                        <p className="text-sm font-medium text-gray-900 truncate">{image.title}</p>
+                        <p className="text-xs font-semibold text-amber-600 capitalize mt-1">
+                          {image.category.replace('_', ' ')}
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t border-gray-200">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          id={`replace-${image.id}`}
+                          className="hidden"
+                          onChange={(e) => handleReplaceImage(e, image)}
+                        />
+                        <label
+                          htmlFor={`replace-${image.id}`}
+                          className="cursor-pointer block text-center w-full bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold py-2 rounded-lg transition-colors"
+                        >
+                          Replace Image
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
