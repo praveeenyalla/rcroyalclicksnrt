@@ -21,99 +21,7 @@ const Portfolio = () => {
     { id: 'album', name: 'Album' }
   ];
 
-  const staticImages = [
-    {
-      id: 'static-1',
-      category: 'maternity',
-      title: 'Beautiful Maternity Session',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.00_8e78249c.jpg',
-      description: 'Elegant maternity photography capturing precious moments'
-    },
-    {
-      id: 'static-2',
-      category: 'maternity',
-      title: 'Expecting Mother Portrait',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.02_6b424282.jpg',
-      description: 'Artistic maternity portraits with natural lighting'
-    },
-    {
-      id: 'static-3',
-      category: 'maternity',
-      title: 'Maternity Lifestyle Shoot',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.02_ee433347.jpg',
-      description: 'Lifestyle maternity photography session'
-    },
-    {
-      id: 'static-4',
-      category: 'maternity',
-      title: 'Outdoor Maternity Session',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.03_46b32f91.jpg',
-      description: 'Beautiful outdoor maternity photography'
-    },
-    {
-      id: 'static-5',
-      category: 'maternity',
-      title: 'Studio Maternity Portrait',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.03_972d4ffa.jpg',
-      description: 'Professional studio maternity portraits'
-    },
-    {
-      id: 'static-6',
-      category: 'maternity',
-      title: 'Artistic Maternity Shot',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.03_24025710.jpg',
-      description: 'Creative and artistic maternity photography'
-    },
-    {
-      id: 'static-7',
-      category: 'maternity',
-      title: 'Elegant Maternity Session',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.04_9b694262.jpg',
-      description: 'Elegant maternity photography with royal touch'
-    },
-    {
-      id: 'static-8',
-      category: 'maternity',
-      title: 'Maternity Couple Session',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.04_cfa8924e.jpg',
-      description: 'Beautiful couple maternity photography'
-    },
-    {
-      id: 'static-9',
-      category: 'maternity',
-      title: 'Golden Hour Maternity',
-      image: '/maternity/WhatsApp Image 2025-07-31 at 17.17.04_d1161760.jpg',
-      description: 'Stunning golden hour maternity portraits'
-    },
-    {
-      id: 'static-10',
-      category: 'album',
-      title: 'Professional Album Design',
-      image: '/album/17.jpg',
-      description: 'Elegant album page layout with royal styling'
-    },
-    {
-      id: 'static-11',
-      category: 'album',
-      title: 'Creative Album Layout',
-      image: '/album/18.jpg',
-      description: 'Artistic album page with premium finishing'
-    },
-    {
-      id: 'static-12',
-      category: 'album',
-      title: 'Premium Back Cover',
-      image: '/album/back.jpg',
-      description: 'Elegant back cover design with royal branding'
-    },
-    {
-      id: 'static-13',
-      category: 'album',
-      title: 'Album Sample Pages',
-      image: '/album/cover.jpg',
-      description: 'Beautiful album cover with premium design elements'
-    }
-  ];
+  const staticImages: any[] = [];
 
   useEffect(() => {
     loadPortfolioImages();
@@ -147,7 +55,7 @@ const Portfolio = () => {
         featured_section: img.featured_section
       }));
 
-      setPortfolioItems([...localFormatted, ...dbImages, ...staticImages]);
+      setPortfolioItems([...localFormatted, ...dbImages]);
     } catch (error) {
       console.error('Error loading portfolio:', error);
       const localImgs = await getImages();
@@ -160,7 +68,7 @@ const Portfolio = () => {
         likes_count: img.likes_count,
         featured_section: img.featured_section
       }));
-      setPortfolioItems([...localFormatted, ...staticImages]);
+      setPortfolioItems([...localFormatted]);
     } finally {
       setIsLoading(false);
     }
