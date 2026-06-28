@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Smartphone, Copy, CheckCircle, Upload, FileText, Image, Send } from 'lucide-react';
 import emailjs from '@emailjs/browser';
+import { useLogoUrl } from '../lib/logo';
 
 const PaymentPage = () => {
   const location = useLocation();
@@ -104,6 +105,8 @@ const PaymentPage = () => {
     }
   };
 
+  const logoUrl = useLogoUrl();
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -119,7 +122,7 @@ const PaymentPage = () => {
             </button>
             <div className="flex items-center space-x-3">
               <img 
-                src="/rc royal clicks.jpg"
+                src={logoUrl}
                 alt="Rc Royal Clicks" 
                 className="h-10 w-10 rounded-full object-cover border-2 border-amber-400"
                 loading="eager"

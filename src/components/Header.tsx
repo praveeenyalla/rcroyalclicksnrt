@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, X, Camera, Phone, Mail } from 'lucide-react';
+import { useLogoUrl } from '../lib/logo';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
+  const logoUrl = useLogoUrl();
 
   useEffect(() => {
     const controlHeader = () => {
@@ -34,7 +36,7 @@ const Header = () => {
           {/* Logo */}
           <div className="flex items-center space-x-3">
             <img 
-              src="/rc royal clicks.jpg"
+              src={logoUrl}
               alt="Rc Royal Clicks" 
               className="h-12 w-12 rounded-full object-cover border-2 border-amber-400"
               loading="eager"

@@ -1,7 +1,10 @@
 
 import { Phone, Mail, MapPin, Instagram, Facebook, Twitter, Heart } from 'lucide-react';
+import { useLogoUrl } from '../lib/logo';
 
 const Footer = () => {
+  const logoUrl = useLogoUrl();
+
   return (
     <footer className="bg-gray-900 text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -10,7 +13,7 @@ const Footer = () => {
           <div className="lg:col-span-2">
             <div className="flex items-center space-x-3 mb-4">
               <img 
-                src="/rc royal clicks.jpg"
+                src={logoUrl}
                 alt="Rc Royal Clicks" 
                 className="h-12 w-12 rounded-full object-cover border-2 border-amber-400"
                 loading="lazy"

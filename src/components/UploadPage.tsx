@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Upload, LogOut, Trash2, Eye, Lock, X, Loader, Camera, Star } from 'lucide-react';
 import { supabase, PortfolioImage } from '../lib/supabase';
 import { getImages, deleteImage as localDeleteImage, updateImage } from '../lib/localdb';
+import { useLogoUrl, setLogoUrl, resetLogoUrl } from '../lib/logo';
 
 const UploadPage = () => {
   const navigate = useNavigate();
@@ -11,7 +12,10 @@ const UploadPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
-  const [activeTab, setActiveTab] = useState<'upload' | 'all_images' | 'portfolio'>('portfolio');
+  const [activeTab, setActiveTab] = useState<'upload' | 'all_images' | 'portfolio' | 'logo'>('portfolio');
+  const [selectedLogoFile, setSelectedLogoFile] = useState<File | null>(null);
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
+  const logoUrl = useLogoUrl();
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('wedding');
@@ -130,6 +134,42 @@ const UploadPage = () => {
 
   const handleRemoveFile = (index: number) => {
     setSelectedFiles(prev => prev.filter((_: any, i: number) => i !== index));
+  };
+
+  const handleLogoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedLogoFile(file);
+      const url = URL.createObjectURL(file);
+      setLogoPreviewUrl(url);
+    }
+  };
+
+  const handleUploadLogo = async () => {
+    if (!selectedLogoFile) return;
+    try {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const base64 = event.target?.result as string;
+        setLogoUrl(base64);
+        alert('Logo updated successfully!');
+        setSelectedLogoFile(null);
+        setLogoPreviewUrl(null);
+      };
+      reader.readAsDataURL(selectedLogoFile);
+    } catch (error) {
+      console.error('Failed to read logo:', error);
+      alert('Failed to update logo. Please try again.');
+    }
+  };
+
+  const handleResetLogo = () => {
+    if (confirm('Are you sure you want to reset the logo to default?')) {
+      resetLogoUrl();
+      setSelectedLogoFile(null);
+      setLogoPreviewUrl(null);
+      alert('Logo reset to default.');
+    }
   };
 
   // Compress image using canvas to stay within Supabase 10MB limit
@@ -424,7 +464,7 @@ const UploadPage = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <img
-                src="/rc royal clicks.jpg"
+                src={logoUrl}
                 alt="Rc Royal Clicks"
                 className="h-12 w-12 rounded-full object-cover border-2 border-amber-400"
               />
@@ -489,6 +529,19 @@ const UploadPage = () => {
             <div className="flex items-center space-x-2">
               <Upload className="w-5 h-5" />
               <span>Upload</span>
+            </div>
+          </button>
+          <button
+            onClick={() => setActiveTab('logo')}
+            className={`pb-4 px-6 font-semibold transition-colors ${
+              activeTab === 'logo'
+                ? 'text-amber-600 border-b-2 border-amber-600'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <div className="flex items-center space-x-2">
+              <Camera className="w-5 h-5" />
+              <span>Logo Update</span>
             </div>
           </button>
         </div>
@@ -787,6 +840,90 @@ const UploadPage = () => {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'logo' && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="bg-white rounded-xl shadow-lg p-8 space-y-8">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Update Website Logo</h2>
+              <p className="text-gray-600">Change the logo displayed on all pages of the website</p>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-8 items-center pt-4">
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-gray-800">Current Logo</h3>
+                <div className="bg-gray-100 p-6 rounded-xl flex items-center justify-center border border-gray-200">
+                  <img
+                    src={logoUrl}
+                    alt="Current Logo"
+                    className="w-36 h-36 rounded-full object-cover border-4 border-amber-400 shadow-lg bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-gray-800">New Logo Preview</h3>
+                <div className="bg-gray-100 p-6 rounded-xl flex items-center justify-center border border-gray-200 min-h-[194px]">
+                  {logoPreviewUrl ? (
+                    <img
+                      src={logoPreviewUrl}
+                      alt="New Logo Preview"
+                      className="w-36 h-36 rounded-full object-cover border-4 border-amber-500 shadow-lg bg-white"
+                    />
+                  ) : (
+                    <div className="text-center text-gray-500 flex flex-col items-center">
+                      <Camera className="w-12 h-12 text-gray-400 mb-2" />
+                      <span>Select a file to preview</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-gray-200 pt-8 space-y-6">
+              <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
+                <div>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleLogoSelect}
+                    className="hidden"
+                    id="logo-file-upload"
+                  />
+                  <label
+                    htmlFor="logo-file-upload"
+                    className="cursor-pointer inline-flex items-center space-x-2 bg-gray-900 hover:bg-gray-800 text-white font-semibold px-6 py-3 rounded-lg transition-colors"
+                  >
+                    <Upload className="w-5 h-5" />
+                    <span>Select New Logo File</span>
+                  </label>
+                  {selectedLogoFile && (
+                    <span className="ml-3 text-sm text-gray-600 font-medium truncate max-w-[200px] inline-block align-middle">
+                      {selectedLogoFile.name}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex gap-4 w-full sm:w-auto">
+                  <button
+                    onClick={handleResetLogo}
+                    className="w-full sm:w-auto border border-gray-300 text-gray-700 hover:bg-gray-100 font-semibold px-6 py-3 rounded-lg transition-colors"
+                  >
+                    Reset to Default
+                  </button>
+                  <button
+                    onClick={handleUploadLogo}
+                    disabled={!selectedLogoFile}
+                    className="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold px-6 py-3 rounded-lg transition-colors flex items-center justify-center space-x-2"
+                  >
+                    <span>Update Logo</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

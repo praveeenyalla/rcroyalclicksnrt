@@ -1,7 +1,10 @@
 import React from 'react';
 import { Camera, Award, Users, Star, Instagram, Facebook, Phone } from 'lucide-react';
+import { useLogoUrl } from '../lib/logo';
 
 const Hero = () => {
+  const logoUrl = useLogoUrl();
+
   return (
     <section id="home" className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-black">
       {/* Background Pattern */}
@@ -12,7 +15,7 @@ const Hero = () => {
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <div className="mb-8 mt-32">
           <img 
-            src="/rc royal clicks.jpg"
+            src={logoUrl}
             alt="Asmath Ali - Rc Royal Clicks" 
             className="w-48 h-48 rounded-full mx-auto mb-8 border-4 border-amber-400 shadow-2xl object-cover"
             loading="eager"
